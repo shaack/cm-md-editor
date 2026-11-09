@@ -346,4 +346,27 @@ describe("TestHighlighting", () => {
         editor.updateHighlight()
         assert.equal(textarea.style.overscrollBehavior, "")
     })
+
+    it("should hand the wheel on to the container once the textarea is at its end", () => {
+        const {editor, textarea, container} = makeEditor(Array.from({length: 80}, (_, i) => "line " + i).join("\n"))
+        container.style.cssText = "height:200px;overflow-y:auto"
+        textarea.style.height = "120px"
+        container.appendChild(Object.assign(document.createElement("div"), {style: "height:1000px"}))
+        editor.updateHighlight()
+        const wheel = (deltaY) => {
+            const event = new WheelEvent("wheel", {deltaY: deltaY, cancelable: true, bubbles: true})
+            textarea.dispatchEvent(event)
+            return event.defaultPrevented
+        }
+        textarea.scrollTop = 100
+        assert.equal(wheel(50), false, "in the middle the textarea scrolls itself")
+        assert.equal(container.scrollTop, 0)
+        textarea.scrollTop = textarea.scrollHeight
+        assert.equal(wheel(50), true)
+        assert.equal(container.scrollTop, 50, "at the bottom the container scrolls")
+        textarea.scrollTop = 0
+        assert.equal(wheel(-30), true)
+        assert.equal(container.scrollTop, 20, "at the top the container scrolls back")
+        container.remove()
+    })
 })

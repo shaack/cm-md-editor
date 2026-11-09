@@ -443,6 +443,9 @@ export class MdEditor {
         // Also after every highlight pass and resize (see syncScroll), the textarea can scroll
         // without the layer following, for example when its value or size changes.
         this.element.addEventListener('scroll', () => this.syncScroll())
+        // With the bounce stopped (see syncOverscroll) the browser keeps the wheel in the
+        // textarea also at its end, passWheelOn hands it on to the page
+        this.element.addEventListener('wheel', (e) => this.passWheelOn(e), {passive: false})
 
         // Update on input
         this.element.addEventListener('input', () => {
@@ -617,6 +620,53 @@ export class MdEditor {
         const scrolls = this.element.scrollHeight > this.element.clientHeight
             || this.element.scrollWidth > this.element.clientWidth
         this.element.style.overscrollBehavior = scrolls ? 'none' : ''
+    }
+
+    /**
+     * Scrolls the page, or the nearest container around the textarea that can still scroll,
+     * with a wheel turn the textarea cannot use, because it is already at its top or bottom.
+     * Without the bounce the browser would not hand the turn on by itself. Horizontal turns
+     * and pinch zoom (ctrlKey) are left to the browser.
+     */
+    passWheelOn(e) {
+        const el = this.element
+        if (e.ctrlKey || el.style.overscrollBehavior !== 'none') {
+            return
+        }
+        const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1
+        const dy = e.deltaY * factor
+        if (dy === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+            return
+        }
+        const atTop = el.scrollTop <= 0
+        const atBottom = Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight
+        if ((dy < 0 && !atTop) || (dy > 0 && !atBottom)) {
+            return
+        }
+        e.preventDefault()
+        const target = this.scrollParent(dy)
+        if (target) {
+            target.scrollBy(0, dy)
+        }
+    }
+
+    /**
+     * The nearest element around the textarea that can still scroll in the direction of dy,
+     * else the page itself, or null if the page is at its end as well.
+     */
+    scrollParent(dy) {
+        const canScroll = (node) => dy < 0 ? node.scrollTop > 0
+            : Math.ceil(node.scrollTop + node.clientHeight) < node.scrollHeight
+        let node = this.element.parentElement
+        while (node && node !== document.body && node !== document.documentElement) {
+            const overflowY = getComputedStyle(node).overflowY
+            if ((overflowY === 'auto' || overflowY === 'scroll') && canScroll(node)) {
+                return node
+            }
+            node = node.parentElement
+        }
+        const page = document.scrollingElement || document.documentElement
+        return canScroll(page) ? page : null
     }
 
     /**
