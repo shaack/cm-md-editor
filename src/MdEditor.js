@@ -145,7 +145,7 @@ export class MdEditor {
         const counter = document.createElement('div')
         counter.className = 'mde-counter'
         counter.id = 'md-editor-counter-' + (MdEditor.instanceCount++)
-        counter.style.cssText = 'align-self:flex-end;padding:2px 4px;font-size:0.8em;opacity:0.7;font-variant-numeric:tabular-nums;'
+        counter.style.cssText = 'align-self:flex-end;padding:6px 4px 0;font-size:0.8em;line-height:1.25;opacity:0.7;font-variant-numeric:tabular-nums;'
         const announcer = document.createElement('span')
         announcer.setAttribute('role', 'status')
         announcer.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;' +
