@@ -18,6 +18,7 @@ A minimal, dependency-free markdown editor as a vanilla JavaScript ES6 module.
 - Move lines up/down with Alt+Up/Down (works on any line, not just list items)
 - Bold with Ctrl/Cmd+B, italic with Ctrl/Cmd+I (provided by tools)
 - Native undo/redo support (Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z)
+- Optional character counter (`maxLength`) that turns red over the limit, without cutting text off
 - Lightweight, fast, easy to use
 
 ## Installation
@@ -109,6 +110,10 @@ All props are optional. Pass them as the second argument to the constructor.
 | `focusToolbarShortcut` | `string` | `"Alt+F10"` | Shortcut that moves focus from the textarea into the toolbar, written as modifiers plus key, e.g. `"Ctrl+Shift+T"`. Escape returns to the text. Set `null` to offer no shortcut |
 | `toolbarFocusHint` | `string` | (English sentence) | Screen-reader hint (`aria-describedby`) for the toolbar shortcut. `{shortcut}` is replaced with the configured `focusToolbarShortcut` |
 | `ariaLabel` | `string` | `null` | Accessible name applied to the textarea (`aria-label`) |
+| `maxLength` | `number` | `null` | Shows a counter "used / max" below the textarea that turns red (class `mde-counter-exceeded`) once the text is longer. Nothing is cut off, enforce the limit where the text is saved. A line break counts as one character; browsers submit line breaks as `\r\n`, so drop the `\r` on the server before counting |
+| `counterLocale` | `string` | page `lang` | Locale for the numbers in the counter, e.g. `"de"` shows `12.345 / 50.000` |
+| `counterExceededText` | `string` | (English sentence) | Screen-reader message announced once (`role="status"`) when the text gets longer than `maxLength`. `{max}` is replaced with the formatted limit |
+| `colorCounterExceeded` | `string` | `"220,53,69"` | RGB color of the counter once the text is longer than `maxLength` |
 | `iconsPath` | `string` | bundled `src/tools/icons/` | Base URL for tool icon files referenced by `iconFile`. Resolved via `import.meta.url` by default |
 | `colorChrome` | `string` | `"128,128,128"` | RGB tint for the toolbar chrome (background, borders, separators, button hover), applied at low alpha |
 | `colorHeading` | `string` | `"100,160,255"` | RGB color for headings |
@@ -138,6 +143,7 @@ The editor keeps the keyboard usable for everyone, including screen-reader users
 - **Tab is not a trap.** By default Tab indents the current line and Shift+Tab outdents it. To move focus out of the editor with the keyboard, press **Escape** and then **Tab** (or **Shift+Tab**). Escape releases the Tab key for a single move; the next edit re-arms indentation. This satisfies WCAG 2.1.2 (No Keyboard Trap), and the escape method is announced to screen readers via `aria-describedby` (customise the wording with `tabReleaseHint`).
 - **Plain-textarea mode.** Set `indentWithTab: false` to disable Tab indentation entirely, so Tab simply moves focus like in any textarea.
 - **Toolbar.** The toolbar is a single tab stop (`role="toolbar"`, roving tabindex); arrow keys move between buttons and Escape returns focus to the text. **Alt+F10** moves focus into the toolbar from the text, onto the button last used there (the convention in editors with an ARIA toolbar; change it with `focusToolbarShortcut`).
+- **Character counter.** With `maxLength` the counter is linked to the textarea via `aria-describedby`, so the count is read on focus. It is not a live region (that would announce every keystroke); crossing the limit is announced once through a separate `role="status"` element, worded with `counterExceededText`.
 - **Toolbar outside the tab order.** Set `toolbarInTabOrder: false` when Tab should go from the text straight to the next control on the page, e.g. in a forum post form where the buttons in between are in the way. The toolbar then has no tab stop at all and Alt+F10 is the only way in, so do not also set `focusToolbarShortcut: null` — that would leave the buttons unreachable by keyboard and break WCAG 2.1.1 (Keyboard).
 - **macOS and the F-keys.** Alt+F10 only reaches the browser when "Use F1, F2, etc. as standard function keys" is enabled in the system settings. If that matters for your users, configure a different combination, e.g. `focusToolbarShortcut: "Ctrl+Shift+T"`.
 - **Accessible name.** Provide `ariaLabel` (or set your own `aria-label` / associated `<label>`) so the field is announced meaningfully.

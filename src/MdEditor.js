@@ -43,6 +43,20 @@ export class MdEditor {
             toolbarFocusHint: 'Press {shortcut} to move focus to the formatting toolbar, Escape to return to the text.',
             // Optional accessible name applied to the textarea.
             ariaLabel: null,
+            // Optional character limit. When set, a counter "used / max" is shown below the
+            // textarea and turns red once the text is longer. Nothing is cut off, the limit is
+            // only shown; enforce it where the text is saved. A line break counts as one
+            // character, as in textarea.value. Note that browsers submit line breaks as "\r\n",
+            // so a server should drop the "\r" before counting.
+            maxLength: null,
+            // Locale for the numbers in the counter, e.g. 'de' shows "12.345 / 50.000".
+            // Defaults to the lang attribute of the page.
+            counterLocale: null,
+            // Screen-reader message, announced once when the text gets longer than maxLength.
+            // "{max}" is replaced with the formatted limit.
+            counterExceededText: 'The text is longer than {max} characters.',
+            // RGB color of the counter once the text is longer than maxLength.
+            colorCounterExceeded: "220,53,69",
             // Toolbar chrome tint (RGB triplet), applied at low alpha to the toolbar
             // background, borders, separators and button hover states.
             colorChrome: "128,128,128",
@@ -115,6 +129,61 @@ export class MdEditor {
             this.highlightLayer.style.overflowWrap = 'normal'
         }
         this.setupAccessibility()
+        this.createCounter()
+    }
+
+    /**
+     * The character counter below the textarea, only with props.maxLength. It is linked to
+     * the textarea with aria-describedby, so screen readers read the count on focus. It is
+     * not a live region, that would announce every keystroke; crossing the limit is announced
+     * once through a separate visually hidden status element.
+     */
+    createCounter() {
+        if (!this.props.maxLength) {
+            return
+        }
+        const counter = document.createElement('div')
+        counter.className = 'mde-counter'
+        counter.id = 'md-editor-counter-' + (MdEditor.instanceCount++)
+        counter.style.cssText = 'align-self:flex-end;padding:2px 4px;font-size:0.8em;opacity:0.7;font-variant-numeric:tabular-nums;'
+        const announcer = document.createElement('span')
+        announcer.setAttribute('role', 'status')
+        announcer.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;' +
+            'margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;'
+        // the wrapper built in createToolbar, a flex column, so the counter sits below the textarea
+        this.element.parentNode.appendChild(counter)
+        this.element.parentNode.appendChild(announcer)
+        const existing = this.element.getAttribute('aria-describedby')
+        this.element.setAttribute('aria-describedby', existing ? existing + ' ' + counter.id : counter.id)
+        this.counterElement = counter
+        this.counterAnnouncer = announcer
+        this.counterExceeded = false
+        this.updateCounter()
+    }
+
+    /**
+     * Writes the current count into the counter and colors it once the text is longer than
+     * props.maxLength. Runs with every highlight pass, so also after programmatic changes
+     * followed by updateHighlight().
+     */
+    updateCounter() {
+        if (!this.counterElement) {
+            return
+        }
+        const max = this.props.maxLength
+        const length = this.element.value.length
+        const locale = this.props.counterLocale || document.documentElement.lang || undefined
+        const format = (n) => n.toLocaleString(locale)
+        this.counterElement.textContent = format(length) + ' / ' + format(max)
+        const exceeded = length > max
+        if (exceeded !== this.counterExceeded) {
+            this.counterExceeded = exceeded
+            this.counterElement.classList.toggle('mde-counter-exceeded', exceeded)
+            this.counterElement.style.color = exceeded ? 'rgb(' + this.props.colorCounterExceeded + ')' : ''
+            this.counterElement.style.opacity = exceeded ? '1' : '0.7'
+            this.counterAnnouncer.textContent = exceeded
+                ? this.props.counterExceededText.replace('{max}', format(max)) : ''
+        }
     }
 
     /**
@@ -472,6 +541,7 @@ export class MdEditor {
     }
 
     updateHighlight() {
+        this.updateCounter()
         const text = this.element.value
         const lines = text.split('\n')
         let html = ''
